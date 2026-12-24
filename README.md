@@ -45,10 +45,11 @@ GitHub Pages publishes every push to `main` at `https://<user>.github.io/<repo>/
 
 ## Method: people in the city
 
-**All hours and habits are assumptions.** The city kit has no pedestrian counts and no times of day. The assumptions are all in `src/lib/rhythm.js`: walks per resident per day, the hours of each reason, what attracts people, and the parts of the day. Change them there and the page follows.
+**The number of people and their habits are assumptions.** The city kit has no pedestrian counts and no times of day. Only opening hours are real data, where OpenStreetMap has them. The assumptions are all in `src/lib/rhythm.js`: walks per resident per day, the hours of each reason, what attracts people, and the parts of the day. Change them there and the page follows.
 
 - **Where walks start.** Each census cell's residents are shared among its buildings by residential floor area, and each building uses its nearest street node. Cells that cross the kit edge count only by the share inside. Cells without a figure are left out. A cell with residents but no known residential building puts them at the street node nearest its middle.
 - **Where they go.** Floor area by use sets how strongly a place attracts people; for strolling it is the area of parks and squares, with squares counting three times per m². The pull fades with walking distance. Floor area of unknown use, accommodation and transport attract nobody.
+- **Opening hours.** `opening_hours.json` holds the shops, cafés, restaurants, bars and culture venues mapped in OpenStreetMap, saved on 24 December 2026; the page never calls OpenStreetMap. A place is matched to the building it stands in and attracts people only while it is open, or for the walk home up to an hour after closing. Several places in one building share its floor area equally. Places without hours, and floor area with no matching place, are treated as open at any hour, as before. Opening hours change where people go, not how many go out.
 - **Routes.** Everyone takes the shortest path at 80 m per minute, and goes back home the same way. Adding up all walks gives the walks per hour on each street, averaged over the part of the day.
 - **Busiest routes.** Each starts at a very busy street and follows the busiest way on at both ends, until use falls below 60% of that street, the way turns sharply, or it reaches 700 m. Routes shorter than 100 m are skipped. They are ranked by average use. The data has no street names.
 - **How busy.** The average walks per hour of a part of the day, compared with the busiest hour of that day: Peak is 80% or more, Busy 50%, Moderate 20%, Quiet less.
@@ -83,6 +84,7 @@ All data is in `public/data/` and nothing is fetched from the internet. See `pub
 | `streets.graph.json` | pedestrian network: Egor Gaydukov | |
 | `plots.geojson` | land use per plot (parks and squares): Egor Gaydukov | |
 | `zensus.geojson` | Zensus 2022, 100 m grid | dl-de/by-2-0 |
+| `opening_hours.json` | opening hours: © OpenStreetMap contributors | ODbL 1.0 |
 | `kit.json` | the kit area | |
 
 The map carries this line:

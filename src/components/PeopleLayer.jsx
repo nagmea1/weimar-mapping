@@ -149,7 +149,8 @@ function Dots({ model, day, clock, playing, scrubTime }) {
 
   useFrame(({ camera }, delta) => {
     const dt = playing ? Math.min(delta, 0.1) : 0
-    const hour = model.days[day].hours[Math.floor(clock.current) % 24]
+    const h = Math.floor(clock.current) % 24
+    const hour = model.days[day].hours[h]
     let list = people.current
 
     // walk on
@@ -174,7 +175,7 @@ function Dots({ model, day, clock, playing, scrubTime }) {
       }
       for (let i = here.length; i < target; i++) {
         const midway = arrived[r]-- <= 0 // replace an arrival with someone just setting out
-        const walk = sampleWalk(model, r, hour.outShare[r], midway)
+        const walk = sampleWalk(model, { reason: r, day, hour: h, outShare: hour.outShare[r] }, midway)
         if (!walk) break
         const done = midway ? Math.random() * walk.length : 0
         list.push({ ...walk, done, step: 0, before: 0, side: Math.random() * 5 - 2.5, fade: playing ? 0 : 1, leaving: false })

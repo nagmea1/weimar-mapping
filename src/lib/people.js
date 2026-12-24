@@ -1,8 +1,9 @@
 // A modelled day of walking: who leaves home, where they go, and which streets they use.
-// All hours and habits come from rhythm.js and are assumptions, not counts.
+// All habits come from rhythm.js and are assumptions, not counts. Opening hours come from
+// OpenStreetMap where it has them; they decide where people can go at each hour.
 import { boundsOf, clipRingToConvex, insideRings, openRing, signedArea } from './geometry.js'
 import { nearestWalkableNode, walkDistances, WALK_M_PER_MIN } from './reach.js'
-import { DAYS, hoursOf, LEVELS, PERIODS, REASONS } from './rhythm.js'
+import { DAYS, HOURS_FOR_USE, hoursOf, LEVELS, periodAt, PERIODS, REASONS } from './rhythm.js'
 
 const PLOT_REACH_M = 25 // a street node this close to a park or square is a way into it
 const ROUTE_COUNT = 5
@@ -16,41 +17,87 @@ export function buildPeople(kit) {
   const net = kit.network
   const n = net.nodes.length
   const { homes, residents, cellsWithoutFigure } = residentsPerNode(kit)
-  const pull = pullPerNode(kit)
+  const { pullAt, placeCount } = pullPerNode(kit)
 
-  // One tree of shortest paths per node: how far every other node is, and by which street
-  // you arrive there.
-  const dist = []
-  const via = []
-  const loads = REASONS.map(() => new Float64Array(net.edges.length))
-  const metres = REASONS.map(() => 0)
-  const arriving = new Float64Array(n)
-  for (let o = 0; o < n; o++) {
+  // One tree of shortest paths per node: how far every other node is, by which street you
+  // arrive there, and the nodes from nearest to furthest.
+  const trees = net.nodes.map((_, o) => {
     const trace = { via: new Int32Array(n).fill(-1), order: [] }
-    const d = walkDistances(net, o, Infinity, trace)
-    dist.push(d)
-    via.push(trace.via)
-    if (homes[o] <= 0) continue
-    REASONS.forEach((reason, r) => {
-      // Share this node's residents out over all destinations...
-      const total = destinationWeights(pull[r], d, reason.decay, o, arriving)
-      if (total <= 0) return
-      // ...then walk back from the far end, adding everyone up street by street.
-      for (let i = trace.order.length - 1; i > 0; i--) {
-        const v = trace.order[i]
-        const k = trace.via[v]
-        const e = net.edges[k]
-        const people = (arriving[v] * homes[o]) / total
-        loads[r][k] += people
-        metres[r] += people * e.length
-        arriving[e.a === v ? e.b : e.a] += arriving[v]
-      }
-    })
-  }
+    return { dist: walkDistances(net, o, Infinity, trace), via: trace.via, order: trace.order }
+  })
 
-  const days = Object.fromEntries(DAYS.map(({ key }) => [key, prepareDay(net, key, loads, metres, residents)]))
+  const days = Object.fromEntries(
+    DAYS.map(({ key }) => [key, prepareDay(net, key, walksOfDay(net, key, homes, trees, pullAt), residents)]),
+  )
   const maxVolume = Math.max(...Object.values(days).flatMap((d) => d.periods.map((p) => p.maxVolume)))
-  return { net, homes, homesCum: cumulative(homes), pull, dist, via, loads, residents, cellsWithoutFigure, days, maxVolume }
+  return { net, homes, homesCum: cumulative(homes), pullAt, trees, residents, cellsWithoutFigure, placeCount, days, maxVolume }
+}
+
+// Walks per resident in each hour, out and back, for every reason.
+function ratesOf(day) {
+  const share = (list) => {
+    const sum = sumOf(list)
+    return list.map((v) => v / sum)
+  }
+  return REASONS.map((reason) => {
+    const d = reason[day]
+    return { out: share(d.out).map((s) => s * d.outings), back: share(d.back).map((s) => s * d.outings) }
+  })
+}
+
+// Send everyone on their way, hour by hour: the walks per hour on each street in each part of
+// the day, and the metres walked per hour for each reason.
+function walksOfDay(net, day, homes, trees, pullAt) {
+  const n = net.nodes.length
+  const rates = ratesOf(day)
+  const volumes = PERIODS.map(() => new Float64Array(net.edges.length))
+  const metres = REASONS.map(() => new Float64Array(24))
+  const periodOfHour = Array.from({ length: 24 }, (_, h) => periodAt(h))
+  const trips = REASONS.flatMap((reason, r) =>
+    ['out', 'back'].flatMap((way) =>
+      rates[r][way].flatMap((rate, h) => {
+        if (rate <= 0) return []
+        const pull = pullAt(r, day, h, way)
+        const nodes = [...pull.keys()].filter((v) => pull[v] > 0)
+        return [{ r, h, rate, nodes, pull, period: periodOfHour[h] }]
+      }),
+    ),
+  )
+  const arriving = PERIODS.map(() => new Float64Array(n))
+  const fade = REASONS.map(() => new Float64Array(n))
+  trees.forEach(({ dist, via, order }, o) => {
+    if (homes[o] <= 0) return
+    REASONS.forEach((reason, r) => {
+      for (let v = 0; v < n; v++) fade[r][v] = v === o ? 0 : Math.exp(-dist[v] / reason.decay)
+    })
+    // Share this node's residents out over all destinations...
+    for (const { r, h, rate, nodes, pull, period } of trips) {
+      let total = 0
+      for (const v of nodes) total += pull[v] * fade[r][v]
+      if (total <= 0) continue
+      const people = (homes[o] * rate) / total
+      const perHour = people / hoursOf(PERIODS[period]).length
+      let walked = 0
+      for (const v of nodes) {
+        const w = pull[v] * fade[r][v]
+        arriving[period][v] += w * perHour
+        walked += w * dist[v]
+      }
+      metres[r][h] += walked * people
+    }
+    // ...then walk back from the far end, adding everyone up street by street.
+    arriving.forEach((here, p) => {
+      for (let i = order.length - 1; i > 0; i--) {
+        const v = order[i]
+        const e = net.edges[via[v]]
+        volumes[p][via[v]] += here[v]
+        here[e.a === v ? e.b : e.a] += here[v]
+        here[v] = 0
+      }
+      here[o] = 0
+    })
+  })
+  return { rates, volumes, metres }
 }
 
 // Residents at each street node. A census cell's residents are shared among the buildings in
@@ -85,15 +132,22 @@ function residentsPerNode(kit) {
   return { homes, residents, cellsWithoutFigure }
 }
 
-// How strongly each node pulls people, per reason.
+// How strongly each node pulls people, per reason, day and hour.
 function pullPerNode(kit) {
   const net = kit.network
-  return REASONS.map((reason) => {
-    const pull = new Float64Array(net.nodes.length)
+  const { hoursOfBuilding, placeCount } = matchPlaces(kit)
+  const always = REASONS.map(() => new Float64Array(net.nodes.length))
+  const timed = REASONS.map(() => []) // floor area that follows real opening hours
+  REASONS.forEach((reason, r) => {
     if (reason.uses) {
       for (const b of kit.buildings.list) {
         if (b.node < 0) continue
-        for (const [use, weight] of Object.entries(reason.uses)) pull[b.node] += (b.floorArea[use] || 0) * weight
+        for (const [use, weight] of Object.entries(reason.uses)) {
+          const pull = (b.floorArea[use] || 0) * weight
+          const places = pull > 0 && hoursOfBuilding.get(b.index)?.[HOURS_FOR_USE[use]]
+          if (places) timed[r].push({ node: b.node, pull, places })
+          else always[r][b.node] += pull
+        }
       }
     }
     if (reason.landuse) {
@@ -103,11 +157,49 @@ function pullPerNode(kit) {
         if (!weight) continue
         const near = net.walkableNodes.filter((i) => nearPlot(net.nodes[i], plot))
         const nodes = near.length ? near : [nearestWalkableNode(net, ...middle(plot.rings[0])).node]
-        for (const i of nodes) pull[i] += (plot.area * weight) / nodes.length
+        for (const i of nodes) always[r][i] += (plot.area * weight) / nodes.length
       }
     }
-    return pull
   })
+
+  // People walk to places that are open, and walk home from places that are open or closed
+  // within the last hour. Places sharing a building share its floor area equally.
+  const cache = new Map()
+  const pullAt = (r, day, h, way) => {
+    if (!timed[r].length) return always[r]
+    const key = `${r} ${day} ${h} ${way}`
+    if (!cache.has(key)) {
+      const pull = always[r].slice()
+      const before = (h + 23) % 24
+      for (const t of timed[r]) {
+        const open = t.places.map((o) => (!o ? 1 : way === 'back' ? Math.max(o[day][h], o[day][before]) : o[day][h]))
+        pull[t.node] += (t.pull * sumOf(open)) / open.length
+      }
+      cache.set(key, pull)
+    }
+    return cache.get(key)
+  }
+  return { pullAt, placeCount }
+}
+
+// Find the building each OpenStreetMap place stands in. Places without hours are kept as
+// null: they count as open at any hour, as every place without data does.
+function matchPlaces(kit) {
+  const { list, grid } = kit.buildings
+  const hoursOfBuilding = new Map()
+  const placeCount = { all: kit.places.length, withHours: 0, used: 0 }
+  for (const { kind, open, at } of kit.places) {
+    if (open) placeCount.withHours++
+    const near = grid.cells[grid.row(at[1]) * grid.cols + grid.col(at[0])]
+    const index = near.find((i) => insideRings(at[0], at[1], list[i].rings))
+    if (index === undefined) continue
+    if (!hoursOfBuilding.has(index)) hoursOfBuilding.set(index, {})
+    const kinds = hoursOfBuilding.get(index)
+    kinds[kind] = [...(kinds[kind] ?? []), open]
+    const attracts = Object.entries(HOURS_FOR_USE).some(([use, k]) => k === kind && list[index].floorArea[use] > 0)
+    if (open && attracts) placeCount.used++
+  }
+  return { hoursOfBuilding, placeCount }
 }
 
 function nearPlot({ x, y }, plot) {
@@ -142,32 +234,20 @@ function destinationWeights(pull, dist, decay, origin, out) {
 }
 
 // Walks per hour, people out at once, street use and busiest routes for one kind of day.
-function prepareDay(net, day, loads, metres, residents) {
-  const share = (list) => {
-    const sum = list.reduce((a, b) => a + b, 0)
-    return list.map((v) => v / sum)
-  }
-  const rates = REASONS.map((reason) => {
-    const d = reason[day]
-    return { out: share(d.out).map((s) => s * d.outings), back: share(d.back).map((s) => s * d.outings) }
-  })
+function prepareDay(net, day, { rates, volumes, metres }, residents) {
   const hours = Array.from({ length: 24 }, (_, h) => {
     const byReason = rates.map((r) => (r.out[h] + r.back[h]) * residents)
     const outShare = rates.map((r) => r.out[h] / (r.out[h] + r.back[h] || 1))
     // walks per hour × hours per walk = people walking at the same moment
-    const outside = byReason.map((w, r) => (w * metres[r]) / residents / WALK_M_PER_MIN / 60)
+    const outside = metres.map((m) => m[h] / WALK_M_PER_MIN / 60)
     return { walks: sumOf(byReason), byReason, outShare, outside, people: sumOf(outside) }
   })
   const busiest = Math.max(...hours.map((h) => h.walks))
-  const periods = PERIODS.map((p) => {
+  const periods = PERIODS.map((p, i) => {
     const list = hoursOf(p)
     const walks = sumOf(list.map((h) => hours[h].walks)) / list.length
     const byReason = REASONS.map((_, r) => sumOf(list.map((h) => hours[h].byReason[r])) / list.length)
-    const volume = new Float64Array(net.edges.length) // walks per hour on each street
-    REASONS.forEach((_, r) => {
-      const rate = byReason[r] / residents
-      for (let k = 0; k < volume.length; k++) volume[k] += loads[r][k] * rate
-    })
+    const volume = volumes[i] // walks per hour on each street
     const level = LEVELS.find((l) => walks / busiest >= l.from).label
     return { walks, byReason, level, volume, maxVolume: Math.max(...volume), routes: busiestRoutes(net, volume) }
   })
@@ -267,26 +347,28 @@ export function pointOnEdge(e, t) {
 // Pick one walk at random from the same model that gives the street counts, so the dots and
 // the lines agree. `midway` picks a walk already under way: longer walks are then more likely,
 // because people on long walks are out for longer.
-export function sampleWalk(model, reason, outShare, midway) {
-  const { net, homes, homesCum, pull, dist, via } = model
+export function sampleWalk(model, { reason, day, hour, outShare }, midway) {
+  const { net, homes, homesCum, pullAt, trees } = model
   for (let attempt = 0; attempt < 40; attempt++) {
     const o = pickCumulative(homesCum)
     if (homes[o] <= 0) continue
+    const { dist, via } = trees[o]
+    const way = Math.random() < outShare ? 'out' : 'back'
     const weights = new Float64Array(net.nodes.length)
-    if (destinationWeights(pull[reason], dist[o], REASONS[reason].decay, o, weights) <= 0) continue
+    if (destinationWeights(pullAt(reason, day, hour, way), dist, REASONS[reason].decay, o, weights) <= 0) continue
     const d = pickCumulative(cumulative(weights))
-    const length = dist[o][d]
+    const length = dist[d]
     if (midway && attempt < 39 && Math.random() * 2500 > length) continue
     // steps from destination back to the start, then turned round for a walk out
     let steps = []
     for (let v = d; v !== o; ) {
-      const k = via[o][v]
+      const k = via[v]
       const e = net.edges[k]
       const next = e.a === v ? e.b : e.a
       steps.push({ edge: k, forward: e.a === v })
       v = next
     }
-    if (Math.random() < outShare) steps = steps.reverse().map((s) => ({ ...s, forward: !s.forward }))
+    if (way === 'out') steps = steps.reverse().map((s) => ({ ...s, forward: !s.forward }))
     return { reason, steps, length }
   }
   return null

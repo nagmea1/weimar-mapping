@@ -14,7 +14,12 @@ export default function PeoplePanel({ model, day, period, hour }) {
   const main = REASONS[now.byReason.indexOf(Math.max(...now.byReason))]
   return (
     <>
-      <p className="warning">A model, not a measurement. The hours and habits are assumptions; there are no counts of people in the data.</p>
+      <p className="warning">
+        A model, not a measurement. Opening hours come from OpenStreetMap where available: {model.placeCount.withHours} of{' '}
+        {model.placeCount.all} shops, cafés, restaurants and culture venues have real hours, and {model.placeCount.used} of
+        these stand in buildings the model sends people to. The number of people and their habits are still assumptions. ©{' '}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+      </p>
 
       <h2>
         {label}, {hh(from)}–{hh(to)} · {DAYS.find((d) => d.key === day).label}
@@ -82,7 +87,8 @@ export default function PeoplePanel({ model, day, period, hour }) {
         </li>
         <li>
           They walk to places with matching uses, or to parks and squares. Larger places attract more people, distant ones
-          fewer. Every walk out has a walk back.
+          fewer. A place with opening hours attracts people only while it is open; one without is treated as always open.
+          Every walk out has a walk back.
         </li>
         <li>Everyone takes the shortest path at {WALK_M_PER_MIN} m per minute. Slopes, traffic and weather are ignored.</li>
         <li>

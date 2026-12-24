@@ -3,22 +3,22 @@ import { preparePlots } from './people.js'
 import { nearestWalkableNode } from './reach.js'
 import { makeProjection, openRing, signedArea, boundsOf } from './geometry.js'
 
-const FILES = ['kit.json', 'buildings.geojson', 'streets.graph.json', 'zensus.geojson', 'plots.geojson']
+const FILES = ['kit.json', 'buildings.geojson', 'streets.graph.json', 'zensus.geojson', 'plots.geojson', 'opening_hours.json']
 
 // Every file goes through import.meta.env.BASE_URL, so the same code works on
 // localhost (base "/") and on GitHub Pages (base "/<repo>/").
 export async function loadKit(base) {
-  const [kit, buildings, graph, zensus, plots] = await Promise.all(
+  const [kit, buildings, graph, zensus, plots, openingHours] = await Promise.all(
     FILES.map(async (name) => {
       const res = await fetch(`${base}data/${name}`)
       if (!res.ok) throw new Error(`data/${name}: ${res.status}`)
       return res.json()
     }),
   )
-  return prepareKit({ kit, buildings, graph, zensus, plots })
+  return prepareKit({ kit, buildings, graph, zensus, plots, openingHours })
 }
 
-export function prepareKit({ kit, buildings, graph, zensus, plots }) {
+export function prepareKit({ kit, buildings, graph, zensus, plots, openingHours }) {
   const { toXY } = makeProjection(kit.center)
   const [w, s, e, n] = kit.bbox
   const [x0, y0] = toXY(w, s)
@@ -32,6 +32,7 @@ export function prepareKit({ kit, buildings, graph, zensus, plots }) {
     buildings: prepareBuildings(buildings, toXY, network),
     cells: prepareCells(zensus, toXY),
     plots: preparePlots(plots, toXY),
+    places: openingHours.places.map((p) => ({ kind: p.kind, open: p.open, at: toXY(p.lon, p.lat) })),
   }
 }
 

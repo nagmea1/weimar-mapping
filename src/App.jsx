@@ -14,6 +14,8 @@ import { periodAt } from './lib/rhythm.js'
 const ATTRIBUTION =
   'Buildings: 3D building models LoD2 © GDI-Th (dl-de/by-2-0). Land use and pedestrian network: Egor Gaydukov, InfAU, Bauhaus-Universität Weimar. Census grid: Zensus 2022, © Statistische Ämter des Bundes und der Länder (dl-de/by-2-0).'
 
+const HOURS_ATTRIBUTION = ' Opening hours: © OpenStreetMap contributors (ODbL).'
+
 const SECONDS_PER_HOUR = 5 // while playing, one hour of the day takes this long
 const START_TIME = 8
 
@@ -118,7 +120,7 @@ export default function App() {
           onPlaying={setPlaying}
         />
       )}
-      <p className="attribution">{ATTRIBUTION}</p>
+      <p className="attribution">{ATTRIBUTION}{showPeople && HOURS_ATTRIBUTION}</p>
     </div>
   )
 }

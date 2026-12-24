@@ -1,6 +1,9 @@
 // ASSUMPTIONS for "People in the city". Nothing in this file is measured: the city kit has
 // no pedestrian counts and no times of day. These are plausible values for a small German
 // city centre. Change them here and the whole page follows.
+// Opening hours are the exception: they come from OpenStreetMap (public/data/opening_hours.json)
+// for the uses below. A place without hours there attracts people at any hour.
+export const HOURS_FOR_USE = { retail: 'shop', food_and_drink: 'food', culture: 'culture', entertainment: 'culture' }
 
 export const DAYS = [
   { key: 'weekday', label: 'Weekday' },
