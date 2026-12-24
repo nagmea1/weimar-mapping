@@ -9,4 +9,6 @@ const base = repo && !repo.endsWith('.github.io') ? `/${repo}/` : '/'
 export default defineConfig({
   plugins: [react()],
   base,
+  // three.js alone is about 1 MB, so the usual 500 kB warning would always fire.
+  build: { chunkSizeWarningLimit: 1600 },
 })

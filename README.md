@@ -1,38 +1,118 @@
-# AI in Design: start repo
+# Walking reach and people in the city · Weimar
 
-A bare web app, a city kit of open data, and a starter prompt. GitHub Pages publishes the app on every push.
+A 3D map of central Weimar with two tabs:
 
-## Make your own copy
+- **Walking reach** shows how far you can walk from any point in 5, 10 and 15 minutes, and how many people live there.
+- **People in the city** shows a modelled day of walking: when people are out, why, and which routes they use most. It is based on assumptions, not on counts of people.
 
-In the folder where you keep projects:
+## Walking reach
 
-```
-gh repo create city-reach --template Bauhaus-InfAU/ai-in-design --public --clone
-cd city-reach
-code .
-```
+Click on the ground (or on a building) and the app walks the footpath network from the nearest street node. It draws three nested areas in three shades of blue, from dark (5 min) to light (15 min). Buildings that touch an area turn the matching shade. A panel lists, for each time, the number of buildings reached and about how many residents live in the area. Every other building is coloured by its main use, with a legend.
 
-Then turn on publishing: on GitHub, open your repo, Settings, Pages, and set Source to "GitHub Actions". After your next push the site is at `https://<your-username>.github.io/city-reach/`.
+## People in the city
+
+Dots walk through the streets, one per person, coloured by reason: work and school, shopping and errands, food and drink, culture and evening out, strolling. Busier streets are thicker and darker, and the five busiest routes are numbered. The timeline shows walks per hour for a weekday or a weekend day and divides the day into eight named parts, each marked Quiet, Moderate, Busy or Peak.
 
 ## Run it
 
 ```
-npm install     install the packages
+npm install     install the packages (once)
 npm run dev     start the app at http://localhost:5173
 ```
 
-The start page says "Nothing here yet" and names the city kit.
+`npm run build` makes the finished site in `dist/`, and `npm run preview` shows that build locally.
+
+On the page:
+
+- the two buttons at the top of the panel switch between the tabs
+- in Walking reach, **click** the ground or a building to start a walk there; **Clear** in the panel removes it
+- **drag** to orbit, **right-drag** or **shift-drag** to pan, **scroll** to zoom
+- in People in the city, **Play / Pause** runs the day, **drag** on the timeline or click a part of the day to jump there, and switch between **Weekday** and **Weekend**
+
+## Publish it
+
+GitHub Pages publishes every push to `main` at `https://<user>.github.io/<repo>/`, through the workflow in `.github/workflows/deploy.yml`. On GitHub, open the repo, then Settings, Pages, and set Source to "GitHub Actions". Every data file is loaded through `import.meta.env.BASE_URL`, so the same code works on localhost and under `/<repo>/`.
+
+## Method: walking reach
+
+- **Start.** The walk starts at the walkable node of `streets.graph.json` nearest to your click. If no walkable street is within 100 m, the panel says so, and a 100 m circle on the map shows the empty search area. The few metres from your click to the start node are not counted.
+- **Walking.** Shortest paths along the walkable edges, using each edge's `length` in metres, at 4.8 km/h, which is 80 m per minute: 400 m in 5 minutes, 800 m in 10, 1,200 m in 15. Edges can be walked both ways.
+- **Areas.** Each area is every street segment reached in that time, including the reachable part of the last segment (from either end), with a band of 25 m on each side and round ends, joined into one shape. It is not a circle and not a convex hull; blocks the band doesn't reach stay as holes.
+- **Buildings.** A building is reached if its footprint touches the area, that is, if it comes within 25 m of a reached street. It is coloured in the shade of the first area it touches.
+- **Residents.** From the Zensus 2022 grid of 100 m cells: for every cell that overlaps the area, its population times the share of the cell's area that lies inside. These are added up and rounded to the nearest 10.
+- **Cells without a figure.** Some cells have `population: null`: the census published no resident count for them. They are not zero. They are left out of the sum, and the panel shows how many of them overlap each area.
+- Each row counts everything within that time, so the 10-minute figures include the 5-minute ones.
+
+## Method: people in the city
+
+**All hours and habits are assumptions.** The city kit has no pedestrian counts and no times of day. The assumptions are all in `src/lib/rhythm.js`: walks per resident per day, the hours of each reason, what attracts people, and the parts of the day. Change them there and the page follows.
+
+- **Where walks start.** Each census cell's residents are shared among its buildings by residential floor area, and each building uses its nearest street node. Cells that cross the kit edge count only by the share inside. Cells without a figure are left out. A cell with residents but no known residential building puts them at the street node nearest its middle.
+- **Where they go.** Floor area by use sets how strongly a place attracts people; for strolling it is the area of parks and squares, with squares counting three times per m². The pull fades with walking distance. Floor area of unknown use, accommodation and transport attract nobody.
+- **Routes.** Everyone takes the shortest path at 80 m per minute, and goes back home the same way. Adding up all walks gives the walks per hour on each street, averaged over the part of the day.
+- **Busiest routes.** Each starts at a very busy street and follows the busiest way on at both ends, until use falls below 60% of that street, the way turns sharply, or it reaches 700 m. Routes shorter than 100 m are skipped. They are ranked by average use. The data has no street names.
+- **How busy.** The average walks per hour of a part of the day, compared with the busiest hour of that day: Peak is 80% or more, Busy 50%, Moderate 20%, Quiet less.
+- **Dots.** Drawn at random from the same walks, so dots and lines agree. Their number is the number of people the model has walking at that moment. They move about 20 times faster than real walking, separately from the clock, so you can follow them.
+
+## Limits
+
+People in the city:
+
+- It shows a plausible pattern, not observed behaviour. Don't quote its numbers as counts.
+- Only residents of the kit area walk. Commuters, students and visitors from elsewhere, and people arriving from the station, are missing, so the real centre and the routes into it are probably busier.
+- Everyone takes the shortest path. Slopes, traffic, weather, season, events and pleasant detours are ignored, and so are walks that combine several stops.
+- The weekend is an average of Saturday and Sunday, although most shops are closed on Sundays.
+
+Walking reach:
+
+- The walking speed is the same for everyone and everywhere. Slopes, stairs, crossings, traffic lights and opening hours are not taken into account. The network is a drawn pedestrian network, not a survey of every path.
+- The 25 m band is a convention. It catches the buildings along a street, and also any building behind them that is closer than 25 m. A building counted as reached doesn't mean its entrance is.
+- Residents are assumed to be spread evenly across each 100 m cell. The census also changes small counts slightly at random to protect privacy (the cell-key method), so single cells are approximate. That is why the figures are rounded to 10 and shown as "about".
+- Where a cell without a figure overlaps an area, the true number of residents is likely higher than the one shown.
+- The kit ends at its bounding box (about 1.3 × 2 km). Streets beyond the edge are not in the data, so near the edge the walk stops at the kit border and the counts are lower than in reality. From a central point, 15 minutes covers most of the kit.
+- A building's use is the use with the largest floor area, and floor areas are estimates. One building has no use recorded; it is shown in white.
+- Heights run from the ground to the highest point of the roof, and roofs are drawn flat at that height, so pitched roofs look like full boxes.
+
+## Data sources
+
+All data is in `public/data/` and nothing is fetched from the internet. See `public/data/SOURCES.md` for every file and field.
+
+| File | Source | Licence |
+| --- | --- | --- |
+| `buildings.geojson` | footprints and heights: 3D building models LoD2 of Thuringia; uses: Egor Gaydukov | dl-de/by-2-0 |
+| `streets.graph.json` | pedestrian network: Egor Gaydukov | |
+| `plots.geojson` | land use per plot (parks and squares): Egor Gaydukov | |
+| `zensus.geojson` | Zensus 2022, 100 m grid | dl-de/by-2-0 |
+| `kit.json` | the kit area | |
+
+The map carries this line:
+
+> Buildings: 3D building models LoD2 © GDI-Th (dl-de/by-2-0). Land use and pedestrian network: Egor Gaydukov, InfAU, Bauhaus-Universität Weimar. Census grid: Zensus 2022, © Statistische Ämter des Bundes und der Länder (dl-de/by-2-0).
 
 ## What's in here
 
 | Path | What it is |
 | --- | --- |
-| `CLAUDE.md` | what the agent reads first every time it starts. Short on purpose: you add to it |
-| `prompt.md` | the starter prompt |
-| `public/data/` | the city kit: central Weimar, about 1.3 × 2 km. `SOURCES.md` there lists every file, its source, licence and fields |
-| `src/` | the app; for now only a start page |
+| `src/App.jsx` | the start page: loads the kit, holds the current walk, tab and time, puts the map, panel, legend, timeline and attribution together |
+| `src/components/CityScene.jsx` | the 3D view (React Three Fiber): ground, streets, buildings, areas, start pin, mouse controls |
+| `src/components/Panel.jsx` | the panel: the tabs, and the walking reach results and method in plain words |
+| `src/components/PeoplePanel.jsx` | the panel for people in the city |
+| `src/components/PeopleLayer.jsx` | the street use, route numbers and walking dots in the 3D view |
+| `src/components/Timeline.jsx` | the chart of the day, play button and weekday / weekend switch |
+| `src/components/Legend.jsx` | the legends of both tabs |
+| `src/lib/kit.js` | loads the data files and turns them into shapes in metres |
+| `src/lib/reach.js` | the walk, the 25 m band, the buildings reached and the residents |
+| `src/lib/rhythm.js` | all assumptions about when, why and how often people walk |
+| `src/lib/people.js` | who walks where, use of each street, the busiest routes |
+| `src/lib/buildingMesh.js` | merges all buildings into one 3D mesh, so orbiting stays smooth |
+| `src/lib/geometry.js` | small geometry helpers: distances, areas, clipping |
+| `src/lib/palette.js` | all colours and the names of the uses |
+| `public/data/` | the city kit |
 | `.github/workflows/` | builds the app and publishes it to GitHub Pages on every push to `main` |
 
-## Data and credit
+## How this was made
 
-Buildings: 3D building models LoD2 © GDI-Th (dl-de/by-2-0). Land use and pedestrian network: Egor Gaydukov, InfAU, Bauhaus-Universität Weimar. Census grid: Zensus 2022, © Statistische Ämter des Bundes und der Länder (dl-de/by-2-0). Any page that shows the data carries this line.
+1. Tools: Claude Code, with the model Claude Opus 5.5 (`claude-opus-5-5`) for walking reach and Claude Opus 5.6 (`claude-opus-5-6`) for people in the city.
+2. I decided:
+3. The agent did: It read the city kit, wrote the walking, band, building and census calculations and the 3D view, checked the counts against slower brute-force calculations and in a test browser (also under a GitHub Pages sub-path), and wrote this README. It then set the assumed daily rhythm, built the people simulation and its timeline, and checked its street counts against a slower path-by-path sum.
+4. I checked:
