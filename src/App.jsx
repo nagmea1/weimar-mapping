@@ -1,14 +1,19 @@
-// Two views of central Weimar: how far you can walk from any point, and a modelled day of
-// people walking through the city.
-import { useCallback, useEffect, useRef, useState } from 'react'
+// Central Weimar: a short story about the night watchman, and behind it two views to explore:
+// how far you can walk from any point, and a modelled day of people walking through the city.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CityScene from './components/CityScene.jsx'
 import Legend from './components/Legend.jsx'
 import Panel from './components/Panel.jsx'
+import Story from './components/Story.jsx'
 import Timeline from './components/Timeline.jsx'
+import WatchmanFigure from './components/WatchmanFigure.jsx'
+import { linesAt, nightAt } from './lib/daylight.js'
 import { loadKit } from './lib/kit.js'
 import { buildPeople } from './lib/people.js'
 import { computeReach } from './lib/reach.js'
 import { periodAt } from './lib/rhythm.js'
+import { DAY as STORY_DAY } from './lib/story.js'
+import { useStory } from './lib/useStory.js'
 import { useWatchman } from './lib/useWatchman.js'
 
 // Worded as in public/data/SOURCES.md.
@@ -20,15 +25,32 @@ const HOURS_ATTRIBUTION = ' Opening hours and university buildings: © OpenStree
 const SECONDS_PER_HOUR = 5 // while playing, one hour of the day takes this long
 const START_TIME = 8
 
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Where the story's camera looks: over the whole city, or at the place he chose.
+function pilotFor({ phase, next, entry, place, scene }, night) {
+  if (phase === 'opening' || phase === 'choice') return { key: 'opening', at: [-60, -60], distance: 2150, turn: 24, height: 27 }
+  if (phase === 'letter' || phase === 'dawn') {
+    const at = (place ?? next?.place ?? night?.place).at
+    return { key: 'morning', at, distance: 780, turn: -20, height: 34 }
+  }
+  const e = next ?? entry
+  if (!e) return { key: 'evening', at: [0, 60], distance: 1900, turn: 12, height: 33 }
+  const wide = e.action === 'ring_bell'
+  const turn = [28, -24, 14, -34, 20][(e.id - 1) % 5]
+  return { key: `scene ${e.id}`, at: e.at, distance: wide ? 1750 : 600, turn, height: wide ? 38 : 33 }
+}
+
 export default function App() {
   const [kit, setKit] = useState(null)
   const [error, setError] = useState(null)
   const [reach, setReach] = useState(null)
-  const [tab, setTab] = useState('reach')
+  const [view, setView] = useState('story') // 'story' or 'data'
+  const [tab, setTab] = useState('people')
   const [model, setModel] = useState(null)
   const [day, setDay] = useState('weekday')
   const [time, setTime] = useState(START_TIME)
-  const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [playing, setPlaying] = useState(!REDUCED)
   const clock = useRef(START_TIME) // the exact time, read by the moving dots
 
   useEffect(() => {
@@ -51,7 +73,8 @@ export default function App() {
   }, [showPeople, kit, model])
 
   // The running clock. The page itself only needs refreshing about ten times a second.
-  const running = showPeople && !!model && playing
+  const telling = view === 'story'
+  const running = !telling && showPeople && !!model && playing
   useEffect(() => {
     if (!running) return
     let id
@@ -77,13 +100,33 @@ export default function App() {
   const onPick = useCallback((x, y) => kit && setReach(computeReach(kit, x, y)), [kit])
   const onClear = useCallback(() => setReach(null), [])
 
-  const watchman = useWatchman({ kit, model, active: showPeople, day, clock })
+  const watchman = useWatchman({ kit, model, active: showPeople && !telling, day, clock })
+
+  const story = useStory({ memory: watchman.memory, active: telling, clock, onTime })
+  const onExplore = useCallback(() => {
+    setView('data')
+    setTab('people')
+    onTime(START_TIME)
+  }, [onTime])
+  const onStory = useCallback(() => {
+    setTab('people')
+    setView('story')
+  }, [])
+  const told = story.state
+  const storyMarks = useMemo(
+    () => ({ lamps: told.lamps, figure: told.entry ?? null, bell: told.entry?.action === 'ring_bell' ? { id: `story ${told.entry.id}` } : null }),
+    [told.lamps, told.entry],
+  )
+  const marks = telling ? storyMarks : watchman.marks
+  const figure = telling ? told.entry : watchman.state?.figure
+  const overlay = useRef(null) // the drawn watchman
 
   const period = periodAt(time)
+  const hour = Math.floor(time) % 24
   const people = showPeople && model ? model : null
 
   return (
-    <div className={`app ${tab}`}>
+    <div className={`app ${tab}${telling ? ' telling' : ''}`}>
       {kit && (
         <CityScene
           kit={kit}
@@ -91,29 +134,52 @@ export default function App() {
           onPick={showPeople ? null : onPick}
           pale={showPeople}
           people={people}
-          marks={watchman.marks}
-          day={day}
+          places={watchman.places}
+          marks={marks}
+          mood={telling ? told.mood : null}
+          guard={story.night?.place}
+          pilot={telling ? pilotFor(told, story.night) : null}
+          shift={!people ? null : !telling ? 'timeline' : told.entry || told.next || told.phase === 'letter' ? 'card' : null}
+          overlay={overlay}
+          hour={hour}
+          day={telling ? STORY_DAY : day}
           period={period}
           clock={clock}
-          playing={running}
-          scrubTime={running ? null : time}
+          playing={telling ? !REDUCED : running}
+          scrubTime={telling ? (REDUCED ? time : null) : running ? null : time}
         />
       )}
-      <Panel
-        tab={tab}
-        onTab={setTab}
-        loading={!kit && !error}
-        error={error}
-        reach={reach}
-        onClear={onClear}
-        model={model}
-        day={day}
-        period={period}
-        hour={Math.floor(time)}
-        watchman={watchman.state}
-      />
-      {kit && <Legend buildings={kit.buildings.list} tab={tab} model={people} />}
-      {people && (
+      {people && <WatchmanFigure ref={overlay} figure={figure} large={telling} speech={!telling && watchman.state?.speaking && figure?.speech} />}
+      {telling && (
+        <Story
+          state={told}
+          night={story.night}
+          ready={story.ready}
+          onBegin={story.begin}
+          onChoose={story.choose}
+          onRetry={story.retry}
+          onExplore={onExplore}
+        />
+      )}
+      {!telling && (
+        <Panel
+          tab={tab}
+          onTab={setTab}
+          loading={!kit && !error}
+          error={error}
+          reach={reach}
+          onClear={onClear}
+          model={model}
+          day={day}
+          period={period}
+          hour={hour}
+          watchman={watchman.state}
+          guarded={story.night?.place}
+          onStory={onStory}
+        />
+      )}
+      {kit && !telling && <Legend buildings={kit.buildings.list} tab={tab} model={people} night={Math.round(linesAt(nightAt(time)) * 10) / 10} />}
+      {people && !telling && (
         <Timeline
           model={people}
           day={day}

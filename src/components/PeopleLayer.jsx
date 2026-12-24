@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { pointOnEdge, sampleWalk } from '../lib/people.js'
-import { INK, routeStyle } from '../lib/palette.js'
+import { CASING_NIGHT, INK, routeStyle } from '../lib/palette.js'
 import { REASONS } from '../lib/rhythm.js'
 
 const DOT_SPEED = 26 // metres per second on the map: about 20 times real walking, so you can follow it
@@ -12,11 +12,11 @@ const MAX_DOTS = 900
 const FADE_S = 0.5
 const ORDER = { casing: 4, routes: 5, ring: 6, dot: 7, badge: 20 }
 
-export default function PeopleLayer({ model, day, period, clock, playing, scrubTime }) {
+export default function PeopleLayer({ model, uniforms, day, period, clock, playing, scrubTime }) {
   const { volume, routes } = model.days[day].periods[period]
   return (
     <>
-      <Routes model={model} volume={volume} routes={routes} />
+      <Routes model={model} uniforms={uniforms} volume={volume} routes={routes} />
       {routes.map((r, i) => (
         <Badge key={i} number={i + 1} at={r.label} />
       ))}
@@ -29,13 +29,17 @@ export default function PeopleLayer({ model, day, period, clock, playing, scrubT
 function ribbons(net, items) {
   const position = []
   const color = []
+  const night = []
   const c = new THREE.Color()
+  const n = new THREE.Color()
   const corner = (x, y) => {
     position.push(x, 0, -y)
     color.push(c.r, c.g, c.b)
+    night.push(n.r, n.g, n.b)
   }
-  for (const { edge, width, shade } of items) {
+  for (const { edge, width, shade, nightShade } of items) {
     c.set(shade)
+    n.set(nightShade)
     const { pts } = net.edges[edge]
     const w = width / 2
     pts.forEach(([x, y], i) => {
@@ -62,16 +66,34 @@ function ribbons(net, items) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+  g.setAttribute('nightColor', new THREE.Float32BufferAttribute(night, 3))
   return g
 }
 
-function Routes({ model, volume, routes }) {
+// Fades from the day colours to the night colours with the clock.
+function ribbonMaterial(uniforms) {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, side: THREE.DoubleSide })
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uLines = uniforms.uLines
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 nightColor;\nuniform float uLines;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, nightColor, uLines);')
+  }
+  return m
+}
+
+function Routes({ model, uniforms, volume, routes }) {
+  const material = useMemo(() => ribbonMaterial(uniforms), [uniforms])
+  useEffect(() => () => material.dispose(), [material])
   const [casing, lines] = useMemo(() => {
     const style = (k) => routeStyle(volume[k] / model.maxVolume)
     const order = [...volume.keys()].filter((k) => volume[k] >= 1).sort((a, b) => volume[a] - volume[b])
     return [
-      ribbons(model.net, routes.flatMap((r) => r.edges).map((k) => ({ edge: k, width: style(k).width + 7, shade: INK }))),
-      ribbons(model.net, order.map((k) => ({ edge: k, width: style(k).width, shade: style(k).color }))),
+      ribbons(model.net, routes.flatMap((r) => r.edges).map((k) => ({ edge: k, width: style(k).width + 7, shade: INK, nightShade: CASING_NIGHT }))),
+      ribbons(
+        model.net,
+        order.map((k) => ({ edge: k, width: style(k).width, shade: style(k).color, nightShade: routeStyle(volume[k] / model.maxVolume, 1).color })),
+      ),
     ]
   }, [model, volume, routes])
   useEffect(
@@ -83,12 +105,8 @@ function Routes({ model, volume, routes }) {
   )
   return (
     <>
-      <mesh geometry={casing} renderOrder={ORDER.casing}>
-        <meshBasicMaterial vertexColors depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh geometry={lines} renderOrder={ORDER.routes}>
-        <meshBasicMaterial vertexColors depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
+      <mesh geometry={casing} material={material} renderOrder={ORDER.casing} />
+      <mesh geometry={lines} material={material} renderOrder={ORDER.routes} />
     </>
   )
 }

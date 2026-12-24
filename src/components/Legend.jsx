@@ -1,19 +1,19 @@
 // Legend. Walking reach: one swatch per building use, with how many buildings have that use.
 // People in the city: the reasons for walking and what the line thickness means.
 import { useMemo } from 'react'
-import { REACH_SHADES, routeStyle, USES } from '../lib/palette.js'
+import { CASING_NIGHT, INK, mix, REACH_SHADES, routeStyle, USES } from '../lib/palette.js'
 import { MINUTES } from '../lib/reach.js'
 import { REASONS } from '../lib/rhythm.js'
 
-export default function Legend({ buildings, tab, model }) {
-  if (tab === 'people') return model && <PeopleLegend maxVolume={model.maxVolume} />
+export default function Legend({ buildings, tab, model, night }) {
+  if (tab === 'people') return model && <PeopleLegend maxVolume={model.maxVolume} night={night} />
   return <ReachLegend buildings={buildings} />
 }
 
-function PeopleLegend({ maxVolume }) {
+function PeopleLegend({ maxVolume, night }) {
   const top = Math.floor(maxVolume / 100) * 100
   return (
-    <aside className="legend">
+    <aside className={`legend${night > 0.5 ? ' at-night' : ''}`}>
       <h2>Reason for walking</h2>
       <p className="small">one dot is one person</p>
       <ul>
@@ -28,7 +28,7 @@ function PeopleLegend({ maxVolume }) {
       <p className="small">average for the part of the day</p>
       <ul>
         {[top, top / 3, top / 15].map((v) => {
-          const { width, color } = routeStyle(v / maxVolume)
+          const { width, color } = routeStyle(v / maxVolume, night)
           return (
             <li key={v}>
               <span className="line" style={{ height: Math.max(1, width / 2), background: color }} />
@@ -37,10 +37,11 @@ function PeopleLegend({ maxVolume }) {
           )
         })}
         <li>
-          <span className="line cased" />
+          <span className="line cased" style={{ borderColor: mix(INK, CASING_NIGHT, night) }} />
           <span className="name">five busiest routes</span>
         </li>
       </ul>
+      <p className="small">Trees and street lamps are illustrative, not real positions.</p>
     </aside>
   )
 }

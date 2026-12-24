@@ -48,7 +48,10 @@ export const AREA_SHADES = REACH_SHADES.map((c) => mix(c, '#ffffff', AREA_VEIL))
 // People in the city: plain buildings, and streets from light and thin to dark and thick.
 // `share` is a street's use as a share of the busiest street in any part of either day.
 export const PALE_BUILDING = '#efece5'
-export const routeStyle = (share) => {
+// At night the order turns round: busier streets are lighter, so they stand out on the dark ground.
+export const routeStyle = (share, night = 0) => {
   const s = Math.sqrt(Math.min(1, Math.max(0, share)))
-  return { width: 2 + 16 * s, color: mix('#ddd6c8', '#5b4a3a', s) }
+  const day = mix('#ddd6c8', '#5b4a3a', s)
+  return { width: 2 + 16 * s, color: night ? mix(day, mix('#3d4d78', '#d3c6a4', s), night) : day }
 }
+export const CASING_NIGHT = '#fff3d0'

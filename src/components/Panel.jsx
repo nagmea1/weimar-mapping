@@ -10,7 +10,7 @@ const TABS = [
   { key: 'people', label: 'People in the city' },
 ]
 
-export default function Panel({ tab, onTab, loading, error, reach, onClear, ...people }) {
+export default function Panel({ tab, onTab, loading, error, reach, onClear, onStory, ...people }) {
   return (
     <aside className="panel">
       <div className="switch tabs" role="group" aria-label="View">
@@ -20,6 +20,9 @@ export default function Panel({ tab, onTab, loading, error, reach, onClear, ...p
           </button>
         ))}
       </div>
+      <button type="button" className="link back" onClick={onStory}>
+        ← One night with the watchman
+      </button>
       {loading && <p className="note">Loading the city kit…</p>}
       {error && <p className="error">The city kit didn't load ({error}).</p>}
       {tab === 'reach' ? <ReachPanel reach={reach} onClear={onClear} /> : !loading && !error && <PeoplePanel {...people} />}

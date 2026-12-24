@@ -278,6 +278,91 @@ body {
   background: #b5a998;
 }
 
+/* The drawn watchman: his feet stand on this point */
+.watchman {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.watchman .figure {
+  position: absolute;
+  bottom: -6px;
+  left: -50px;
+  width: 100px;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.5px #fff3d0) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+}
+
+.speech {
+  position: absolute;
+  bottom: 96px;
+  left: 56px;
+  width: max-content;
+  max-width: 190px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px 12px 12px 2px;
+  background: #fffdf6;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.watchman[data-side='left'] .speech {
+  left: auto;
+  right: 56px;
+  border-radius: 12px 12px 2px 12px;
+}
+
+.figure .glow {
+  animation: flicker 2.6s ease-in-out infinite;
+}
+
+.figure .shake {
+  transform-origin: 102px 103px;
+  animation: shake 0.5s ease-in-out 5 alternate;
+}
+
+.figure .ring {
+  transform-origin: 129px 46px;
+  animation: ring 0.32s ease-in-out 12 alternate;
+}
+
+@keyframes flicker {
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes shake {
+  to {
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes ring {
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure * {
+    animation: none !important;
+  }
+}
+
+.legend.at-night .line {
+  outline: 3px solid #1b2849;
+}
+
 .watch-log {
   list-style: none;
   margin: 8px 0 0;
@@ -497,5 +582,455 @@ button:focus-visible,
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* One night with the watchman */
+.story {
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --night: #131c3b;
+  --cream: #fffaf0;
+  position: absolute;
+  inset: 0 0 44px;
+  overflow-y: auto;
+  font-size: 15px;
+}
+
+.telling .scene {
+  cursor: default;
+}
+
+.telling .attribution {
+  color: #dfe5f5;
+  background: rgba(12, 18, 40, 0.8);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.story h1 {
+  margin: 0 0 10px;
+  font: 600 38px/1.12 var(--serif);
+  text-wrap: balance;
+}
+
+.story.opening {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: radial-gradient(ellipse at 50% 45%, rgba(10, 16, 38, 0.72), rgba(10, 16, 38, 0.28));
+}
+
+.story.choosing {
+  background: rgba(10, 16, 38, 0.82);
+}
+
+.title-card,
+.choice {
+  margin: auto;
+  padding: 24px;
+  color: var(--cream);
+}
+
+.title-card {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  max-width: 700px;
+}
+
+.title-card .figure {
+  flex: none;
+  width: 200px;
+  overflow: visible;
+  filter: drop-shadow(0 0 2px #fff3d0);
+}
+
+.title-card p {
+  margin: 0 0 18px;
+}
+
+.kicker {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.title-card .kicker {
+  margin-bottom: 8px;
+  color: #ffd977;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.button {
+  padding: 11px 20px;
+  border: 2px solid #ffd977;
+  border-radius: 8px;
+  background: #ffd977;
+  font: 600 15px/1.2 system-ui, sans-serif;
+  color: #1a1f38;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: #ffe49d;
+}
+
+.button.plain {
+  background: transparent;
+  color: inherit;
+}
+
+.letter .button.plain,
+.scene-card .button.plain {
+  border-color: currentColor;
+}
+
+.button:disabled {
+  border-color: #77809f;
+  background: #4a5473;
+  color: #dfe5f5;
+  cursor: not-allowed;
+}
+
+.title-card .asleep {
+  margin: 16px 0 0;
+}
+
+.honest {
+  flex: none;
+  margin: 0;
+  padding: 10px 24px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #eef1fa;
+}
+
+.choice {
+  max-width: 900px;
+  text-align: center;
+}
+
+.nights {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 20px 0 18px;
+}
+
+.nights button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 0 16px;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background: var(--cream);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.nights button:hover,
+.nights button:focus-visible {
+  border-color: #ffd977;
+}
+
+.nights svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.nights strong {
+  font: 600 20px/1.2 var(--serif);
+}
+
+.nights span {
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.story.running,
+.story.ending {
+  pointer-events: none;
+}
+
+.story button,
+.scene-card,
+.letter {
+  pointer-events: auto;
+}
+
+.leave {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  background: rgba(12, 18, 40, 0.75);
+  font: inherit;
+  font-size: 13px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.scene-card {
+  position: absolute;
+  top: 50%;
+  left: 36px;
+  width: 400px;
+  box-sizing: border-box;
+  padding: 24px 28px 18px;
+  transform: translateY(-50%);
+  border: 3px solid #10152a;
+  border-radius: 16px;
+  background: var(--cream);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  animation: arrive 0.45s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translate(-14px, -50%);
+  }
+}
+
+.scene-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scene-clock {
+  font: 600 34px/1 var(--serif);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.steps i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  border: 2px solid #10152a;
+  border-radius: 50%;
+}
+
+.steps .done {
+  background: #e9b44c;
+}
+
+.scene-card h2 {
+  margin: 14px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.scene-card blockquote {
+  margin: 12px 0 16px;
+  font: 500 25px/1.28 var(--serif);
+}
+
+.scene-card dl {
+  margin: 0;
+}
+
+.scene-card dt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scene-card dd {
+  margin: 0 0 10px;
+}
+
+.lamps-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lamps-left i {
+  width: 12px;
+  height: 16px;
+  border: 2px solid #10152a;
+  border-radius: 4px 4px 2px 2px;
+}
+
+.lamps-left .full {
+  background: #ffc94d;
+}
+
+.lamps-left span {
+  margin-left: 4px;
+}
+
+.on-his-way {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  margin: 0;
+  padding: 10px 18px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  background: rgba(12, 18, 40, 0.82);
+  white-space: nowrap;
+  color: #fff;
+}
+
+.watchman.large .figure {
+  left: -80px;
+  width: 160px;
+}
+
+.letter {
+  width: 430px;
+  box-sizing: border-box;
+  padding: 32px 36px 24px;
+  border-radius: 4px;
+  background: #fdf6e3;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  color: #26221a;
+}
+
+.story.opening .letter {
+  margin: auto;
+}
+
+.story.ending {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
+  padding-left: 36px;
+}
+
+.story.ending .honest {
+  max-width: 430px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(12, 18, 40, 0.8);
+  text-align: left;
+}
+
+.letter-text {
+  margin: 0 0 14px;
+  font: 400 20px/1.5 var(--serif);
+}
+
+.signature {
+  margin: 0;
+  text-align: right;
+  font: italic 600 19px/1.3 var(--serif);
+}
+
+.guarded {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0;
+  padding-top: 16px;
+  border-top: 1px solid #dccfae;
+}
+
+.guarded .figure {
+  flex: none;
+  width: 62px;
+}
+
+.guarded p {
+  margin: 0;
+}
+
+.back {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 760px) {
+  .story h1 {
+    font-size: 29px;
+  }
+  .title-card {
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+  }
+  .title-card .figure {
+    width: 118px;
+  }
+  .title-card .buttons {
+    justify-content: center;
+  }
+  .nights {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .nights button {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    column-gap: 12px;
+    align-content: center;
+    padding: 0;
+    text-align: left;
+  }
+  .nights svg {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  .nights strong {
+    align-self: end;
+  }
+  .nights span {
+    padding: 0 10px 6px 0;
+    font-size: 13px;
+  }
+  .story {
+    bottom: 92px;
+  }
+  .scene-card {
+    top: auto;
+    bottom: 8px;
+    left: 10px;
+    width: calc(100% - 20px);
+    padding: 14px 18px 8px;
+    transform: none;
+    animation: none;
+  }
+  .scene-card blockquote {
+    margin: 8px 0;
+    font-size: 20px;
+  }
+  .scene-card dd {
+    margin-bottom: 5px;
+  }
+  .watchman.large .figure {
+    left: -50px;
+    width: 100px;
+  }
+  .letter {
+    width: calc(100% - 20px);
+    padding: 20px;
+  }
+  .letter-text {
+    font-size: 17px;
+  }
+  .story.ending {
+    justify-content: flex-end;
+    padding-left: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-card {
+    animation: none;
   }
 }

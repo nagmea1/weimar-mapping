@@ -7,7 +7,7 @@ import { WALK_M_PER_MIN } from '../lib/reach.js'
 const round10 = (n) => (Math.round(n / 10) * 10).toLocaleString('en-US')
 const hh = (h) => String(h).padStart(2, '0')
 
-export default function PeoplePanel({ model, day, period, hour, watchman }) {
+export default function PeoplePanel({ model, day, period, hour, watchman, guarded }) {
   if (!model) return <p className="note">Working out who walks where…</p>
   const today = model.days[day]
   const now = today.periods[period]
@@ -32,6 +32,8 @@ export default function PeoplePanel({ model, day, period, hour, watchman }) {
         <br />
         <strong>Assumptions:</strong> how many people go out, when, why and by which route. Residents are shared by building
         size. Student numbers only set how university walks split between the two; students living elsewhere are not added.
+        <br />
+        <strong>Illustrative:</strong> trees, street lamps and lit windows. They don't show real positions.
       </div>
 
       <h2>
@@ -43,7 +45,7 @@ export default function PeoplePanel({ model, day, period, hour, watchman }) {
         {hh(hour)}:00.
       </p>
 
-      <WatchmanLog state={watchman} />
+      <WatchmanLog state={watchman} guarded={guarded} />
 
       <h2>Busiest routes</h2>
       <table className="results">

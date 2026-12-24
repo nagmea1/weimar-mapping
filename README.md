@@ -1,9 +1,15 @@
-# Walking reach and people in the city · Weimar
+# One night with the watchman · Weimar
 
-A 3D map of central Weimar with two tabs:
+A 3D map of central Weimar. It opens with a one-minute story, **One night with the watchman**. "Explore the data" leads to two tabs:
 
 - **Walking reach** shows how far you can walk from any point in 5, 10 and 15 minutes, and how many people live there.
 - **People in the city** shows a modelled day of walking: when people are out, why, and which routes they use most. It is based on assumptions, not on counts of people.
+
+## One night with the watchman
+
+You choose a quiet night, a festival night or the first snow. Then you follow an old night watchman through five scenes between 19:00 and 7:00. In each one the clock stops, the camera flies to the place he chose, and a card shows his words, what he noticed and why he acted. In the morning he writes a letter of at most 60 words and picks one place to guard. That can't be undone until you close the browser tab.
+
+The choice changes his mood and the look of the map, never the crowd. The story only runs on localhost, because Claude does his thinking there; the published page shows the opening, a note and the data.
 
 ## Walking reach
 
@@ -14,6 +20,8 @@ Click on the ground (or on a building) and the app walks the footpath network fr
 Dots walk through the streets, one per person, coloured by reason: work and school, shopping and errands, food and drink, culture and evening out, strolling. Busier streets are thicker and darker, and the five busiest routes are numbered. The timeline shows walks per hour for a weekday or a weekend day and divides the day into eight named parts, each marked Quiet, Moderate, Busy or Peak.
 
 An old, grumpy and caring **night watchman** looks at this modelled crowd. He leaves lamps at empty places, complains at crowded ones, rings his bell at most once a night, or does nothing, and his log says what he noticed, what he did and why. He only thinks on localhost, through the Claude account of whoever runs the app; the published page says so instead.
+
+The map follows the clock: it gets dark from 19:00 to 21:00 and light from 5:00 to 7:00. **Trees, street lamps and lit windows are illustrative.** They don't show real positions.
 
 ## Run it
 
@@ -57,6 +65,9 @@ GitHub Pages publishes every push to `main` at `https://<user>.github.io/<repo>/
 - **Busiest routes.** Each starts at a very busy street and follows the busiest way on at both ends, until use falls below 60% of that street, the way turns sharply, or it reaches 700 m. Routes shorter than 100 m are skipped. They are ranked by average use. The data has no street names.
 - **How busy.** The average walks per hour of a part of the day, compared with the busiest hour of that day: Peak is 80% or more, Busy 50%, Moderate 20%, Quiet less.
 - **Night watchman.** He knows the squares and parks of the kit that touch a street. A place is as busy as the busiest street touching it. He thinks when the hour changes, at most once every 10 seconds, after 2 minutes if nothing happens, and never while the tab is hidden. `dev/watchman.js` runs `claude -p` with no tools and gives it the hour, the 3 busiest and 3 emptiest places and his last 5 actions. Claude can only choose from those places. Lamps and the bell are for the night, 19:00 to 7:00; he carries 4 lamps a night and can ring once. He is also told what changed since his last look: if that is nothing much, he does nothing. After 22:00 crowds annoy him more than empty places worry him. What he noticed comes from the model; what he did and why comes from Claude, as fiction. He needs the `claude` command installed and logged in, and uses your Claude account.
+- **Kind of night.** The page sends only its name. `dev/watchman.js` turns it into a mood: on a festival night he complains early and reaches for his bell sooner, in the first snow he puts up with crowds and leaves lamps sooner. All three use the same modelled weekday.
+- **The story.** The scenes are at 20:00, 22:00, 0:00, 3:00 and 5:00. While you read one, he already thinks about the next, never faster than once every 10 seconds. The clock and the numbers on the cards come from the page. If he says a number that he wasn't given, that sentence is left out.
+- **Trees and lamps.** Trees stand in parks, cemeteries and unused green plots, clear of streets and buildings. Lamps stand along the streets that are busiest in the model, and at each square and park he knows. After 23:00 lamps on nearly empty streets dim. When he leaves a lamp, the lamps at that place glow warmer and brighter until 7:00.
 - **Dots.** Drawn at random from the same walks, so dots and lines agree. Their number is the number of people the model has walking at that moment. They move about 20 times faster than real walking, separately from the clock, so you can follow them.
 
 ## Limits
@@ -107,7 +118,12 @@ The map carries this line:
 | `src/components/PeopleLayer.jsx` | the street use, route numbers and walking dots in the 3D view |
 | `src/components/Timeline.jsx` | the chart of the day, play button and weekday / weekend switch |
 | `src/components/Legend.jsx` | the legends of both tabs |
-| `src/components/WatchmanLog.jsx`, `WatchmanLayer.jsx` | the night watchman's log, and his lamps, speech bubble and bell on the map |
+| `src/components/WatchmanLog.jsx`, `WatchmanLayer.jsx` | the night watchman's log, and where he stands and his bell on the map |
+| `src/components/WatchmanFigure.jsx` | the drawing of the watchman in four poses |
+| `src/components/Story.jsx`, `src/lib/story.js`, `useStory.js` | the story: its screens, its timing, and the letter kept for the session |
+| `src/components/Scenery.jsx`, `src/lib/greenery.js` | green areas, trees and street lamps, and where they stand |
+| `src/components/NightLayers.jsx` | festival lights, falling snow and the mark on the guarded place |
+| `src/lib/daylight.js` | sky, light and windows for each time of day |
 | `src/lib/watchman.js`, `useWatchman.js` | what he notices, when he thinks and what he remembers |
 | `dev/watchman.js` | the local endpoint that asks Claude; only in `npm run dev` |
 | `src/lib/kit.js` | loads the data files and turns them into shapes in metres |

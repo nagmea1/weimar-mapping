@@ -6,9 +6,12 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import PeopleLayer from './PeopleLayer.jsx'
+import Scenery from './Scenery.jsx'
+import { FestivalLights, GuardMark, Snowfall } from './NightLayers.jsx'
 import WatchmanLayer from './WatchmanLayer.jsx'
-import { buildBuildingMesh, paintBuildings } from '../lib/buildingMesh.js'
-import { AREA_SHADES, BACKGROUND, GROUND, INK, PALE_BUILDING, REACH_SHADES, STREET, styleOfUse } from '../lib/palette.js'
+import { buildBuildingMesh, buildingMaterial, paintBuildings } from '../lib/buildingMesh.js'
+import { createSky, updateSky } from '../lib/daylight.js'
+import { AREA_SHADES, INK, PALE_BUILDING, REACH_SHADES, styleOfUse } from '../lib/palette.js'
 import { SNAP_M } from '../lib/reach.js'
 
 // Flat layers on the ground are drawn first, in this order, without writing depth.
@@ -21,7 +24,8 @@ const CAMERA_START = [0, 1850, 2300]
 const TARGET = [0, 0, 80]
 const TIMELINE_LIFT_PX = 125 // moves the picture up, so the timeline doesn't cover the south of the city
 
-function CityScene({ kit, reach, onPick, pale, people, marks, ...time }) {
+function CityScene({ kit, reach, onPick, pale, people, places, marks, overlay, hour, mood, guard, pilot, shift, ...time }) {
+  const sky = useMemo(createSky, [])
   return (
     <Canvas
       className="scene"
@@ -31,18 +35,20 @@ function CityScene({ kit, reach, onPick, pale, people, marks, ...time }) {
       camera={{ fov: 35, near: 5, far: 20000, position: CAMERA_START }}
       gl={{ antialias: true }}
     >
-      <color attach="background" args={[BACKGROUND]} />
-      <hemisphereLight args={['#ffffff', '#d9d3c5', 1.2]} />
-      <directionalLight position={[-700, 1100, 450]} intensity={2.2} />
-      <Controls />
-      <LiftView pixels={people ? TIMELINE_LIFT_PX : 0} />
-      <Ground bounds={kit.bounds} onPick={onPick} />
-      <Streets network={kit.network} />
+      <Daylight sky={sky} clock={pale ? time.clock : null} scrubTime={time.scrubTime} snow={mood === 'snow'} />
+      <Controls pilot={pilot} />
+      <ShiftView shift={shift} />
+      <Ground bounds={kit.bounds} color={sky.ground} onPick={onPick} />
+      <Streets network={kit.network} color={sky.street} />
       <ReachAreas reach={reach} />
-      <Buildings buildings={kit.buildings.list} reach={reach} onPick={onPick} pale={pale} />
+      <Buildings buildings={kit.buildings.list} reach={reach} onPick={onPick} pale={pale} uniforms={sky.uniforms} />
       {reach && <Marker reach={reach} />}
-      {people && <PeopleLayer model={people} {...time} />}
-      {people && marks && <WatchmanLayer {...marks} />}
+      {people && <Scenery kit={kit} model={people} places={places} sky={sky} day={time.day} hour={hour} lit={marks.lamps} />}
+      {people && <PeopleLayer model={people} uniforms={sky.uniforms} {...time} />}
+      {people && mood === 'festival' && <FestivalLights plots={kit.plots} />}
+      {people && mood === 'snow' && <Snowfall />}
+      {people && guard && <GuardMark at={guard.at} />}
+      {people && <WatchmanLayer figure={marks.figure} bell={marks.bell} overlay={overlay} />}
     </Canvas>
   )
 }
@@ -50,8 +56,55 @@ function CityScene({ kit, reach, onPick, pale, people, marks, ...time }) {
 // Redraw the scene only when something in it changes, not on every tick of the clock.
 export default memo(CityScene)
 
+// Sky and light for the time on the clock; always daylight in the other tab (no clock).
+function Daylight({ sky, clock, scrubTime, snow }) {
+  const invalidate = useThree((s) => s.invalidate)
+  const scene = useThree((s) => s.scene)
+  const hemi = useRef()
+  const sun = useRef()
+  useLayoutEffect(() => {
+    scene.background = sky.sky
+  }, [scene, sky])
+  useEffect(() => invalidate(), [clock, scrubTime, snow, invalidate])
+  useFrame(() => {
+    updateSky(sky, clock ? clock.current : 12, !!clock && snow)
+    hemi.current.color.copy(sky.hemiSky)
+    hemi.current.groundColor.copy(sky.hemiGround)
+    hemi.current.intensity = sky.hemiStrength
+    sun.current.color.copy(sky.sun)
+    sun.current.intensity = sky.sunStrength
+  })
+  return (
+    <>
+      <hemisphereLight ref={hemi} />
+      <directionalLight ref={sun} position={[-700, 1100, 450]} />
+    </>
+  )
+}
+
+// A flat material that shares its colour with the sky object.
+function useFlat(Material, color) {
+  const material = useMemo(() => {
+    const m = new Material({ depthWrite: false })
+    m.color = color
+    return m
+  }, [Material, color])
+  useEffect(() => () => material.dispose(), [material])
+  return material
+}
+
+// Where the camera stands to look at a place: distance in metres, turn and height in degrees.
+function lookFrom({ at, distance, turn, height }) {
+  const [t, h] = [(turn * Math.PI) / 180, (height * Math.PI) / 180]
+  const target = new THREE.Vector3(at[0], 0, -at[1])
+  const offset = new THREE.Vector3(Math.sin(t) * Math.cos(h), Math.sin(h), Math.cos(t) * Math.cos(h)).multiplyScalar(distance)
+  return { target, position: target.clone().add(offset) }
+}
+const FLIGHT_MS = 2500
+
 // Left-drag orbits, right-drag (or shift-drag) pans along the ground, the wheel zooms.
-function Controls() {
+// In the story the camera flies by itself: `pilot` says where to look from.
+function Controls({ pilot }) {
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
@@ -76,24 +129,54 @@ function Controls() {
       ref.current = null
     }
   }, [camera, gl, invalidate])
-  useFrame(() => ref.current?.update())
+  const flight = useRef(null)
+  const first = useRef(true)
+  const key = pilot?.key ?? null
+  useEffect(() => {
+    const controls = ref.current
+    controls.enabled = !pilot
+    const skip = first.current
+    first.current = false
+    if (!pilot && skip) return
+    const to = pilot ? lookFrom(pilot) : { position: new THREE.Vector3(...CAMERA_START), target: new THREE.Vector3(...TARGET) }
+    const jump = skip || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    flight.current = { to, from: { position: camera.position.clone(), target: controls.target.clone() }, start: jump ? -Infinity : performance.now() }
+    invalidate()
+    // a new key means a new place; the rest of `pilot` belongs to it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, camera, invalidate])
+  useFrame(() => {
+    const f = flight.current
+    if (f) {
+      const t = Math.min(1, (performance.now() - f.start) / FLIGHT_MS)
+      const s = t * t * (3 - 2 * t)
+      camera.position.lerpVectors(f.from.position, f.to.position, s)
+      ref.current.target.lerpVectors(f.from.target, f.to.target, s)
+      if (t >= 1) flight.current = null
+      invalidate()
+    }
+    ref.current?.update()
+  })
   return null
 }
 
-// Slide the whole picture up by some pixels without changing the camera angle.
-function LiftView({ pixels }) {
+// Slide the whole picture by some pixels without changing the camera angle, so the timeline
+// or the story card doesn't cover what matters.
+function ShiftView({ shift }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
-    if (!pixels || size.width <= 760) return
-    camera.setViewOffset(size.width, size.height, 0, pixels, size.width, size.height)
+    const small = size.width <= 760
+    const [x, y] = shift === 'timeline' ? [0, small ? 0 : TIMELINE_LIFT_PX] : shift === 'card' ? (small ? [0, size.height * 0.2] : [-210, -70]) : [0, 0]
+    if (!x && !y) return
+    camera.setViewOffset(size.width, size.height, x, y, size.width, size.height)
     invalidate()
     return () => {
       camera.clearViewOffset()
       invalidate()
     }
-  }, [camera, size, pixels, invalidate])
+  }, [camera, size, shift, invalidate])
   return null
 }
 
@@ -107,22 +190,24 @@ function clickHandler(onPick) {
   }
 }
 
-function Ground({ bounds, onPick }) {
+function Ground({ bounds, color, onPick }) {
+  const material = useFlat(THREE.MeshBasicMaterial, color)
   const [x0, y0, x1, y1] = bounds
   return (
     <mesh
       rotation-x={-Math.PI / 2}
       position={[(x0 + x1) / 2, 0, -(y0 + y1) / 2]}
+      material={material}
       renderOrder={ORDER.ground}
       onClick={clickHandler(onPick)}
     >
       <planeGeometry args={[x1 - x0, y1 - y0]} />
-      <meshBasicMaterial color={GROUND} depthWrite={false} />
     </mesh>
   )
 }
 
-function Streets({ network }) {
+function Streets({ network, color }) {
+  const material = useFlat(THREE.LineBasicMaterial, color)
   const geometry = useMemo(() => {
     const pts = []
     for (const e of network.edges) {
@@ -136,9 +221,7 @@ function Streets({ network }) {
   }, [network])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <lineSegments geometry={geometry} renderOrder={ORDER.streets}>
-      <lineBasicMaterial color={STREET} depthWrite={false} />
-    </lineSegments>
+    <lineSegments geometry={geometry} material={material} renderOrder={ORDER.streets} />
   )
 }
 
@@ -163,7 +246,9 @@ function ReachAreas({ reach }) {
   ))
 }
 
-function Buildings({ buildings, reach, onPick, pale }) {
+function Buildings({ buildings, reach, onPick, pale, uniforms }) {
+  const material = useMemo(() => buildingMaterial(uniforms), [uniforms])
+  useEffect(() => () => material.dispose(), [material])
   const mesh = useMemo(() => buildBuildingMesh(buildings), [buildings])
   const base = useMemo(() => buildings.map((b) => new THREE.Color(styleOfUse(b.use).color)), [buildings])
   const shades = useMemo(() => REACH_SHADES.map((c) => new THREE.Color(c)), [])
@@ -176,9 +261,7 @@ function Buildings({ buildings, reach, onPick, pale }) {
   }, [mesh, base, shades, plain, pale, reach, invalidate])
   useEffect(() => () => mesh.geometry.dispose(), [mesh])
   return (
-    <mesh geometry={mesh.geometry} renderOrder={ORDER.solid} onClick={clickHandler(onPick)}>
-      <meshLambertMaterial vertexColors flatShading />
-    </mesh>
+    <mesh geometry={mesh.geometry} material={material} renderOrder={ORDER.solid} onClick={clickHandler(onPick)} />
   )
 }
 
