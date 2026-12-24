@@ -9,6 +9,7 @@ import { loadKit } from './lib/kit.js'
 import { buildPeople } from './lib/people.js'
 import { computeReach } from './lib/reach.js'
 import { periodAt } from './lib/rhythm.js'
+import { useWatchman } from './lib/useWatchman.js'
 
 // Worded as in public/data/SOURCES.md.
 const ATTRIBUTION =
@@ -76,6 +77,8 @@ export default function App() {
   const onPick = useCallback((x, y) => kit && setReach(computeReach(kit, x, y)), [kit])
   const onClear = useCallback(() => setReach(null), [])
 
+  const watchman = useWatchman({ kit, model, active: showPeople, day, clock })
+
   const period = periodAt(time)
   const people = showPeople && model ? model : null
 
@@ -88,6 +91,7 @@ export default function App() {
           onPick={showPeople ? null : onPick}
           pale={showPeople}
           people={people}
+          marks={watchman.marks}
           day={day}
           period={period}
           clock={clock}
@@ -106,6 +110,7 @@ export default function App() {
         day={day}
         period={period}
         hour={Math.floor(time)}
+        watchman={watchman.state}
       />
       {kit && <Legend buildings={kit.buildings.list} tab={tab} model={people} />}
       {people && (

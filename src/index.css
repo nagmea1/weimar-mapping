@@ -278,6 +278,22 @@ body {
   background: #b5a998;
 }
 
+.watch-log {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.watch-log li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.watch-log strong,
+.watch-log span {
+  display: block;
+}
+
 .timeline {
   position: absolute;
   left: 364px;

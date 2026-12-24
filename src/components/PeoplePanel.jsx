@@ -1,12 +1,13 @@
 // The panel for "People in the city": this part of the day, its busiest routes, the whole
 // day as a table, and what the model assumes.
+import WatchmanLog from './WatchmanLog.jsx'
 import { DAYS, PERIODS, REASONS } from '../lib/rhythm.js'
 import { WALK_M_PER_MIN } from '../lib/reach.js'
 
 const round10 = (n) => (Math.round(n / 10) * 10).toLocaleString('en-US')
 const hh = (h) => String(h).padStart(2, '0')
 
-export default function PeoplePanel({ model, day, period, hour }) {
+export default function PeoplePanel({ model, day, period, hour, watchman }) {
   if (!model) return <p className="note">Working out who walks where…</p>
   const today = model.days[day]
   const now = today.periods[period]
@@ -41,6 +42,8 @@ export default function PeoplePanel({ model, day, period, hour }) {
         {main.label.toLowerCase()}. Around {round10(today.hours[hour].people)} people are walking at the same moment at{' '}
         {hh(hour)}:00.
       </p>
+
+      <WatchmanLog state={watchman} />
 
       <h2>Busiest routes</h2>
       <table className="results">

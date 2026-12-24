@@ -221,7 +221,7 @@ function matchPlaces(kit) {
   return { hoursOfBuilding, placeCount }
 }
 
-function nearPlot({ x, y }, plot) {
+export function nearPlot({ x, y }, plot) {
   const [x0, y0, x1, y1] = plot.bounds
   const m = PLOT_REACH_M
   if (x < x0 - m || x > x1 + m || y < y0 - m || y > y1 + m) return false

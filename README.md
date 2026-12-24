@@ -13,6 +13,8 @@ Click on the ground (or on a building) and the app walks the footpath network fr
 
 Dots walk through the streets, one per person, coloured by reason: work and school, shopping and errands, food and drink, culture and evening out, strolling. Busier streets are thicker and darker, and the five busiest routes are numbered. The timeline shows walks per hour for a weekday or a weekend day and divides the day into eight named parts, each marked Quiet, Moderate, Busy or Peak.
 
+An old, grumpy and caring **night watchman** looks at this modelled crowd. He leaves lamps at empty places, complains at crowded ones, rings his bell at most once a night, or does nothing, and his log says what he noticed, what he did and why. He only thinks on localhost, through the Claude account of whoever runs the app; the published page says so instead.
+
 ## Run it
 
 ```
@@ -54,6 +56,7 @@ GitHub Pages publishes every push to `main` at `https://<user>.github.io/<repo>/
 - **Routes.** Everyone takes the shortest path at 80 m per minute, and goes back home the same way. Adding up all walks gives the walks per hour on each street, averaged over the part of the day.
 - **Busiest routes.** Each starts at a very busy street and follows the busiest way on at both ends, until use falls below 60% of that street, the way turns sharply, or it reaches 700 m. Routes shorter than 100 m are skipped. They are ranked by average use. The data has no street names.
 - **How busy.** The average walks per hour of a part of the day, compared with the busiest hour of that day: Peak is 80% or more, Busy 50%, Moderate 20%, Quiet less.
+- **Night watchman.** He knows the squares and parks of the kit that touch a street. A place is as busy as the busiest street touching it. He thinks when the hour changes, at most once every 10 seconds, after 2 minutes if nothing happens, and never while the tab is hidden. `dev/watchman.js` runs `claude -p` with no tools and gives it the hour, the 3 busiest and 3 emptiest places and his last 5 actions. Claude can only choose from those places. Lamps and the bell are for the night, 19:00 to 7:00; he carries 4 lamps a night and can ring once. He is also told what changed since his last look: if that is nothing much, he does nothing. After 22:00 crowds annoy him more than empty places worry him. What he noticed comes from the model; what he did and why comes from Claude, as fiction. He needs the `claude` command installed and logged in, and uses your Claude account.
 - **Dots.** Drawn at random from the same walks, so dots and lines agree. Their number is the number of people the model has walking at that moment. They move about 20 times faster than real walking, separately from the clock, so you can follow them.
 
 ## Limits
@@ -104,6 +107,9 @@ The map carries this line:
 | `src/components/PeopleLayer.jsx` | the street use, route numbers and walking dots in the 3D view |
 | `src/components/Timeline.jsx` | the chart of the day, play button and weekday / weekend switch |
 | `src/components/Legend.jsx` | the legends of both tabs |
+| `src/components/WatchmanLog.jsx`, `WatchmanLayer.jsx` | the night watchman's log, and his lamps, speech bubble and bell on the map |
+| `src/lib/watchman.js`, `useWatchman.js` | what he notices, when he thinks and what he remembers |
+| `dev/watchman.js` | the local endpoint that asks Claude; only in `npm run dev` |
 | `src/lib/kit.js` | loads the data files and turns them into shapes in metres |
 | `src/lib/reach.js` | the walk, the 25 m band, the buildings reached and the residents |
 | `src/lib/rhythm.js` | all assumptions about when, why and how often people walk |

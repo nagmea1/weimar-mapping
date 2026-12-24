@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import PeopleLayer from './PeopleLayer.jsx'
+import WatchmanLayer from './WatchmanLayer.jsx'
 import { buildBuildingMesh, paintBuildings } from '../lib/buildingMesh.js'
 import { AREA_SHADES, BACKGROUND, GROUND, INK, PALE_BUILDING, REACH_SHADES, STREET, styleOfUse } from '../lib/palette.js'
 import { SNAP_M } from '../lib/reach.js'
@@ -20,7 +21,7 @@ const CAMERA_START = [0, 1850, 2300]
 const TARGET = [0, 0, 80]
 const TIMELINE_LIFT_PX = 125 // moves the picture up, so the timeline doesn't cover the south of the city
 
-function CityScene({ kit, reach, onPick, pale, people, ...time }) {
+function CityScene({ kit, reach, onPick, pale, people, marks, ...time }) {
   return (
     <Canvas
       className="scene"
@@ -41,6 +42,7 @@ function CityScene({ kit, reach, onPick, pale, people, ...time }) {
       <Buildings buildings={kit.buildings.list} reach={reach} onPick={onPick} pale={pale} />
       {reach && <Marker reach={reach} />}
       {people && <PeopleLayer model={people} {...time} />}
+      {people && marks && <WatchmanLayer {...marks} />}
     </Canvas>
   )
 }
