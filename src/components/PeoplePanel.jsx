@@ -14,12 +14,24 @@ export default function PeoplePanel({ model, day, period, hour }) {
   const main = REASONS[now.byReason.indexOf(Math.max(...now.byReason))]
   return (
     <>
-      <p className="warning">
-        A model, not a measurement. Opening hours come from OpenStreetMap where available: {model.placeCount.withHours} of{' '}
-        {model.placeCount.all} shops, cafés, restaurants and culture venues have real hours, and {model.placeCount.used} of
-        these stand in buildings the model sends people to. The number of people and their habits are still assumptions. ©{' '}
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
-      </p>
+      <div className="warning">
+        A model, not a measurement.
+        <br />
+        <strong>Real data:</strong> residents (Zensus 2022), building sizes and paths; opening hours for{' '}
+        {model.placeCount.withHours} of {model.placeCount.all} shops, cafés, restaurants and culture venues, of which{' '}
+        {model.placeCount.used} stand in buildings the model sends people to (©{' '}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>); total students in winter 2024/25:{' '}
+        {model.universities.map((u, i) => (
+          <span key={u.name}>
+            {i > 0 && ', '}
+            <a href={u.url}>{u.name}</a> {u.students.toLocaleString('en-US')}
+          </span>
+        ))}
+        .
+        <br />
+        <strong>Assumptions:</strong> how many people go out, when, why and by which route. Residents are shared by building
+        size. Student numbers only set how university walks split between the two; students living elsewhere are not added.
+      </div>
 
       <h2>
         {label}, {hh(from)}–{hh(to)} · {DAYS.find((d) => d.key === day).label}
@@ -82,7 +94,7 @@ export default function PeoplePanel({ model, day, period, hour }) {
       <ul className="method">
         <li>
           About {round10(model.residents)} residents, from the Zensus 2022 grid, start at home. Each cell's residents are
-          shared among its buildings by residential floor area. Cells without a published figure are left out (
+          shared among its residential buildings by size (footprint × height). Cells without a published figure are left out (
           {model.cellsWithoutFigure} here).
         </li>
         <li>

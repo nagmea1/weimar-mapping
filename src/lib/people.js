@@ -30,7 +30,8 @@ export function buildPeople(kit) {
     DAYS.map(({ key }) => [key, prepareDay(net, key, walksOfDay(net, key, homes, trees, pullAt), residents)]),
   )
   const maxVolume = Math.max(...Object.values(days).flatMap((d) => d.periods.map((p) => p.maxVolume)))
-  return { net, homes, homesCum: cumulative(homes), pullAt, trees, residents, cellsWithoutFigure, placeCount, days, maxVolume }
+  const { universities } = kit
+  return { net, universities, homes, homesCum: cumulative(homes), pullAt, trees, residents, cellsWithoutFigure, placeCount, days, maxVolume }
 }
 
 // Walks per resident in each hour, out and back, for every reason.
@@ -101,7 +102,8 @@ function walksOfDay(net, day, homes, trees, pullAt) {
 }
 
 // Residents at each street node. A census cell's residents are shared among the buildings in
-// it by residential floor area, and each building uses its nearest node. Cells that cross the
+// it by building size (footprint × height), using residential buildings only. Each building
+// uses its nearest node. Cells that cross the
 // kit edge count only by the share inside; cells without a figure are left out.
 function residentsPerNode(kit) {
   const net = kit.network
@@ -109,8 +111,8 @@ function residentsPerNode(kit) {
   const box = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
   const homes = new Float64Array(net.nodes.length)
   const candidates = kit.buildings.list
-    .filter((b) => b.node >= 0 && b.floorArea.residential > 0)
-    .map((b) => ({ ...b, area: b.floorArea.residential }))
+    .filter((b) => b.node >= 0 && b.use === 'residential')
+    .map((b) => ({ node: b.node, centre: b.centre, volume: sumOf(b.rings.map(signedArea)) * b.height }))
   let residents = 0
   let cellsWithoutFigure = 0
   for (const cell of kit.cells) {
@@ -125,8 +127,8 @@ function residentsPerNode(kit) {
     if (people <= 0) continue
     residents += people
     const here = candidates.filter((b) => insideRings(b.centre[0], b.centre[1], [cell.ring]))
-    const area = here.reduce((a, b) => a + b.area, 0)
-    if (area > 0) for (const b of here) homes[b.node] += (people * b.area) / area
+    const volume = sumOf(here.map((b) => b.volume))
+    if (volume > 0) for (const b of here) homes[b.node] += (people * b.volume) / volume
     else homes[nearestWalkableNode(net, ...middle(inside)).node] += people // no known home in the cell
   }
   return { homes, residents, cellsWithoutFigure }
@@ -136,6 +138,7 @@ function residentsPerNode(kit) {
 function pullPerNode(kit) {
   const net = kit.network
   const { hoursOfBuilding, placeCount } = matchPlaces(kit)
+  const studentFactor = studentFactors(kit)
   const always = REASONS.map(() => new Float64Array(net.nodes.length))
   const timed = REASONS.map(() => []) // floor area that follows real opening hours
   REASONS.forEach((reason, r) => {
@@ -143,7 +146,7 @@ function pullPerNode(kit) {
       for (const b of kit.buildings.list) {
         if (b.node < 0) continue
         for (const [use, weight] of Object.entries(reason.uses)) {
-          const pull = (b.floorArea[use] || 0) * weight
+          const pull = (b.floorArea[use] || 0) * weight * (use === 'education' ? (studentFactor.get(b.index) ?? 1) : 1)
           const places = pull > 0 && hoursOfBuilding.get(b.index)?.[HOURS_FOR_USE[use]]
           if (places) timed[r].push({ node: b.node, pull, places })
           else always[r][b.node] += pull
@@ -180,6 +183,22 @@ function pullPerNode(kit) {
     return cache.get(key)
   }
   return { pullAt, placeCount }
+}
+
+// The two universities share the pull of all university buildings by their student numbers;
+// within one university it is still shared by floor area. The pull of all of them together,
+// compared with schools and workplaces, stays as it was.
+function studentFactors(kit) {
+  const own = kit.universities.map((u) => {
+    const ids = new Set(u.buildings)
+    const buildings = kit.buildings.list.filter((b) => ids.has(b.id))
+    return { buildings, students: u.students, area: sumOf(buildings.map((b) => b.floorArea.education || 0)) }
+  })
+  const area = sumOf(own.map((u) => u.area))
+  const students = sumOf(own.map((u) => u.students))
+  const factors = new Map()
+  for (const u of own) for (const b of u.buildings) factors.set(b.index, (u.students / students) * (area / u.area))
+  return factors
 }
 
 // Find the building each OpenStreetMap place stands in. Places without hours are kept as

@@ -468,7 +468,7 @@ button:focus-visible,
 @media (max-width: 760px) {
   .timeline {
     left: 12px;
-    bottom: 76px;
+    bottom: 102px;
   }
   .people .panel {
     max-height: 34%;

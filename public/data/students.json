@@ -1,0 +1,60 @@
+{
+  "note": "Total students of the two Weimar universities, and their teaching buildings in the kit area. Buildings: ids in buildings.geojson with education floor area, matched to buildings tagged with the university in OpenStreetMap (© OpenStreetMap contributors, ODbL 1.0) on 24 December 2026. Students are totals for the whole university, including sites outside the kit area.",
+  "universities": [
+    {
+      "name": "Bauhaus-Universität Weimar",
+      "students": 4003,
+      "semester": "winter semester 2024/25",
+      "remark": "includes 181 students on leave",
+      "source": "Bauhaus-Universität Weimar, Die Bauhaus-Universität Weimar in Zahlen",
+      "url": "https://www.uni-weimar.de/fileadmin/user/uni/zentrale_einrichtungen/zue_universitaetsentwicklung/Flyer/Flyer_BUW_deutsch_2025_VIII.pdf",
+      "buildings": [
+        "14089",
+        "14457",
+        "14493",
+        "14780",
+        "14937",
+        "15065",
+        "15152",
+        "151520",
+        "151521",
+        "15246",
+        "15380",
+        "15399",
+        "15427",
+        "15913",
+        "16232",
+        "16321",
+        "16370",
+        "16581",
+        "17127",
+        "17570",
+        "17638",
+        "17956",
+        "18208",
+        "18481",
+        "19886",
+        "21022",
+        "21337",
+        "22338",
+        "22917",
+        "25617",
+        "25617-2",
+        "256170",
+        "256170-2"
+      ]
+    },
+    {
+      "name": "Hochschule für Musik Franz Liszt Weimar",
+      "students": 755,
+      "semester": "winter semester 2024/25",
+      "remark": "preliminary result",
+      "source": "Thüringer Landesamt für Statistik, press release 068/2025, 4 March 2025",
+      "url": "https://statistik.thueringen.de/presse/2025/pr_068_25.pdf",
+      "buildings": [
+        "19360",
+        "21783"
+      ]
+    }
+  ]
+}
