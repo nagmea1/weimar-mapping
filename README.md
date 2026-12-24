@@ -120,3 +120,6 @@ The map carries this line:
 2. I decided:
 3. The agent did: It read the city kit, wrote the walking, band, building and census calculations and the 3D view, checked the counts against slower brute-force calculations and in a test browser (also under a GitHub Pages sub-path), and wrote this README. It then set the assumed daily rhythm, built the people simulation and its timeline, and checked its street counts against a slower path-by-path sum.
 4. I checked:
+**I decided:** I decided to add a simulation to the map that shows how the density of people in Weimar changes throughout the day, depending on peak hours.
+
+**I checked:** I checked the opening and closing hours of places in Weimar and the university student numbers to make the simulation more accurate.
